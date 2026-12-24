@@ -53,10 +53,23 @@ r = run('inherit', { estate: 9e8, fin: 0, debt: 0, funeral: 0, spouseActual: 0, 
 eq('10억 이하 배우자 있음', r.hero.value, 0);
 
 console.log('[실수령]');
-// 간이세액표 산식 검증: 연금요율 4.5% 기준 2024년 표 값 (월 400만·1인 = 195,960원)
-const keep = TAX.RATES.simple.pensionRate, cap = TAX.RATES.pension.cap; TAX.RATES.simple.pensionRate = 0.045; TAX.RATES.pension.cap = 6170000;
-eq('간이세액 400만/1인 (2024년 표)', TAX.simpleTax(4000000, 1, 0), 195960, 0);
-TAX.RATES.simple.pensionRate = keep; TAX.RATES.pension.cap = cap;
+// 간이세액 검증: 소득세법 시행령 별표 2 (2026.2.27. 개정) 표의 금액
+eq('간이세액 106만/1인', TAX.simpleTax(1060000, 1, 0), 1040, 0);
+eq('간이세액 250만/1인', TAX.simpleTax(2500000, 1, 0), 35600, 0);
+eq('간이세액 250만/3인', TAX.simpleTax(2500000, 3, 0), 16530, 0);
+eq('간이세액 324만/1인', TAX.simpleTax(3240000, 1, 0), 95430, 0);
+eq('간이세액 400만/1인', TAX.simpleTax(4000000, 1, 0), 195960, 0);
+eq('간이세액 500만/1인', TAX.simpleTax(5000000, 1, 0), 335470, 0);
+eq('간이세액 500만/4인', TAX.simpleTax(5000000, 4, 0), 219100, 0);
+eq('간이세액 700만/3인', TAX.simpleTax(7000000, 3, 0), 557350, 0);
+eq('간이세액 998만/2인', TAX.simpleTax(9980000, 2, 0), 1428170, 0);
+eq('간이세액 1,000만/1인', TAX.simpleTax(10000000, 1, 0), 1507400, 0);
+eq('간이세액 1,000만/11인', TAX.simpleTax(10000000, 11, 0), 960840, 0);
+// 8~20세 자녀 공제 (별표 2 제3호): 1명 20,830원, 2명 45,830원, 3명 45,830원 + 33,330원
+eq('간이세액 500만/4인/자녀1', TAX.simpleTax(5000000, 4, 1), 219100 - 20830, 0);
+eq('간이세액 500만/4인/자녀2', TAX.simpleTax(5000000, 4, 2), 219100 - 45830, 0);
+eq('간이세액 700만/5인/자녀3', TAX.simpleTax(7000000, 5, 3), TAX.simpleTax(7000000, 5, 0) - 45830 - 33330, 0);
+eq('간이세액 250만/3인/자녀2 (음수는 0)', TAX.simpleTax(2500000, 3, 2), 0, 0);
 const ins = TAX.insMonthly(3000000, {});
 eq('국민연금 300만', ins.pensionW, 142500, 0); eq('건강보험 300만', ins.healthW, 107850, 0); eq('장기요양 300만', ins.ltcW, 14170, 0); eq('고용보험 300만', ins.empW, 27000, 0);
 eq('국민연금 상한', TAX.insMonthly(9e6, {}).pensionW, 313020, 0);

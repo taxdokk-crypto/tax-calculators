@@ -132,8 +132,11 @@ var TAX = (function () {
     // 금융소득
     finThreshold: 20e6, finRate: 0.14, grossUp: 0.10,
 
-    // 근로소득 간이세액표 (소득세법 시행령 별표2 산식)
-    simple: { pensionRate: 0.0475, child: [0, 12500, 29160], childExtra: 25000 },
+    // 근로소득 간이세액표 (소득세법 시행령 별표 2, 2026.2.27. 개정)
+    // child·childExtra: 별표 2 제3호의 8~20세 자녀 공제액 (원문 그대로)
+    // pensionRate·pensionCap: 별표 2 에 명시되지 않아 표의 금액에서 역산한 값 (연금보험료 4.5%, 월 449만원까지 반영).
+    //   이 값과 simpleCredit 으로 계산하면 별표 2 표의 모든 칸(월 77만~1,000만원, 가족 1~11명)과 일치함
+    simple: { pensionRate: 0.045, pensionCap: 4490000, child: [0, 20830, 45830], childExtra: 33330 },
 
     deemedInterest: 0.046         // 당좌대출이자율 (법인세법 시행규칙 제43조)
   };
@@ -273,11 +276,23 @@ var TAX = (function () {
 
   /* ---------- 근로소득 간이세액표 산식 (월 원천징수세액) ----------
    * monthlyTaxable: 비과세 제외 월급여, family: 공제대상가족 수(본인 포함), kids: 8~20세 자녀 수 */
+  // 별표 2 표의 금액에 반영된 근로소득세액공제 (표의 금액에서 역산. 연말정산용 wageCredit 과 다름)
+  function simpleCredit(tax, gross) {
+    var c = tax <= 5e5 ? tax * 0.55 : 275000 + (tax - 5e5) * 0.3;
+    var lim;
+    if (gross <= 55e6) lim = 660000;
+    else if (gross <= 70e6) lim = 630000;
+    else lim = Math.max(500000, 630000 - (gross - 70e6) * 0.5);
+    return Math.min(c, lim);
+  }
+  // 표 기재 방식: 10원 미만 절사, 1,000원 미만은 0
+  function simpleCell(x) { var v = floor10(x); return v < 1000 ? 0 : v; }
   function simpleTaxCore(m, family) {
-    var S = RATES.simple, P = RATES.pension;
+    var S = RATES.simple;
     var y = m * 12;
     var earned = y - wageDeduction(y);
-    var pen = Math.min(P.cap, Math.max(P.floor, m)) * S.pensionRate * 12;
+    // 연금보험료: 월급여 천원 미만 절사(상한 pensionCap) × 요율, 10원 미만 절사
+    var pen = floor10(Math.min(S.pensionCap, Math.floor(m / 1000) * 1000) * S.pensionRate) * 12;
     var sp;
     if (family <= 1) {
       if (y <= 30e6) sp = 3.1e6 + y * 0.04;
@@ -298,7 +313,7 @@ var TAX = (function () {
     }
     var base = Math.max(0, earned - 1.5e6 * family - pen - sp);
     var calc = incomeTax(base);
-    return Math.max(0, calc - wageCredit(calc, y)) / 12;
+    return Math.max(0, calc - simpleCredit(calc, y)) / 12;
   }
   function simpleTax(monthlyTaxable, family, kids) {
     family = Math.min(11, Math.max(1, family || 1));
@@ -308,9 +323,9 @@ var TAX = (function () {
       var step = m < 1.5e6 ? 5000 : (m < 3e6 ? 10000 : 20000);
       var mid = Math.floor(m / step) * step + step / 2;
       if (m === 10e6) mid = 10e6;
-      t = simpleTaxCore(mid, family);
+      t = simpleCell(simpleTaxCore(mid, family));
     } else {
-      var b = simpleTaxCore(10e6, family);
+      var b = simpleCell(simpleTaxCore(10e6, family));
       if (m <= 14e6) t = b + (m - 10e6) * 0.98 * 0.35 + 25000;
       else if (m <= 28e6) t = b + 1397000 + (m - 14e6) * 0.98 * 0.38;
       else if (m <= 30e6) t = b + 6610600 + (m - 28e6) * 0.98 * 0.40;
@@ -564,7 +579,7 @@ var SPEC = {
   ],
   notes: [
     '국민연금 9.5%(근로자 4.75%, 기준소득월액 41만~659만원), 건강보험 7.19%(근로자 3.595%), 장기요양보험은 건강보험료의 13.14%, 고용보험 근로자 0.9%를 적용했습니다.',
-    '소득세는 근로소득 간이세액표(소득세법 시행령 별표 2)의 계산식으로 산출했습니다. 실제 표의 금액과 소액 차이가 날 수 있습니다.',
+    '소득세는 근로소득 간이세액표(소득세법 시행령 별표 2, 2026.2.27. 개정)의 금액과 같게 계산합니다. 8세 이상 20세 이하 자녀는 1명 20,830원, 2명 45,830원, 3명부터 1명당 33,330원을 추가로 공제합니다.',
     '4대보험은 실제로는 신고된 기준소득월액·보수월액으로 부과되고 다음 해에 정산됩니다. 여기서는 입력한 과세 급여를 기준으로 계산했습니다.',
     '실수령액은 매월 원천징수 기준이며, 연말정산 결과에 따라 최종 세액이 달라집니다.'
   ],
