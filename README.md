@@ -20,11 +20,15 @@
 
 ## 홈페이지에 넣는 방법
 
-1. `dist/` 폴더를 홈페이지 서버에 올립니다. (예: `https://내도메인/calc/`)
-2. 계산기를 넣을 페이지에 아래 코드를 붙여 넣습니다. 높이는 내용에 맞춰 자동으로 조절됩니다.
+계산기는 GitHub Pages에 배포되어 있습니다. `main` 브랜치에 변경을 올리면 자동으로 다시 배포됩니다.
+
+- 목록: https://taxdokk-crypto.github.io/tax-calculators/
+- 개별 계산기: `https://taxdokk-crypto.github.io/tax-calculators/01-yangdo.html` (파일명만 바꾸면 됩니다)
+
+계산기를 넣을 페이지에 아래 코드를 붙여 넣습니다. 높이는 내용에 맞춰 자동으로 조절됩니다. 홈페이지와 같은 서버에 두려면 `dist/` 폴더를 올리고 `src` 주소만 바꾸세요.
 
 ```html
-<iframe src="/calc/01-yangdo.html" title="양도소득세 계산기" style="width:100%;border:0" height="1400" loading="lazy"></iframe>
+<iframe src="https://taxdokk-crypto.github.io/tax-calculators/01-yangdo.html" title="양도소득세 계산기" style="width:100%;border:0" height="1400" loading="lazy"></iframe>
 <script>
 window.addEventListener('message', function (e) {
   if (!e.data || e.data.type !== 'taxcalc-height') return;
@@ -34,8 +38,6 @@ window.addEventListener('message', function (e) {
 });
 </script>
 ```
-
-파일을 올릴 수 없는 홈페이지 빌더(아임웹, 워드프레스 등)라면 HTML 파일 내용 전체를 "HTML 코드 삽입" 위젯에 붙여 넣어도 됩니다.
 
 ## 사무실 정보·색상 바꾸기
 
