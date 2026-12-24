@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가지급금 인정이자 계산기</title>
+<meta name="description" content="대표이사 가지급금을 그대로 둘 때 매년 발생하는 인정이자와 세금 부담을 계산합니다.">
+<style>
+/* 색상은 아래 변수만 바꾸면 홈페이지 톤에 맞출 수 있습니다. */
+:root{
+  --tc-brand:#1f4e79; --tc-brand-weak:#e8f0f7; --tc-ink:#1b2430; --tc-sub:#5b6776; --tc-line:#dfe4ea;
+  --tc-bg:#f5f7fa; --tc-card:#fff; --tc-ok:#177245; --tc-warn:#8a5a00; --tc-bad:#b3261e;
+  --tc-radius:10px; --tc-font:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--tc-font);color:var(--tc-ink);background:var(--tc-bg);font-size:15px;line-height:1.55;-webkit-text-size-adjust:100%}
+html.embedded body{background:transparent}
+#app{max-width:1080px;margin:0 auto;padding:24px 16px 40px}
+html.embedded #app{padding:4px 2px 16px}
+.tc-head h1{font-size:24px;margin:0 0 6px;letter-spacing:-.02em;text-wrap:balance}
+.tc-desc{margin:0 0 10px;color:var(--tc-sub)}
+.tc-badge{display:inline-block;font-size:12px;color:var(--tc-brand);background:var(--tc-brand-weak);padding:3px 10px;border-radius:99px}
+.tc-grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;margin-top:18px;align-items:start}
+.tc-form,.tc-card,.tc-notes,.tc-hero,.tc-stat{background:var(--tc-card);border:1px solid var(--tc-line);border-radius:var(--tc-radius)}
+.tc-form{padding:18px}
+.tc-sec{font-size:13px;color:var(--tc-brand);margin:18px 0 10px;padding-top:14px;border-top:1px solid var(--tc-line);letter-spacing:.02em}
+.tc-sec:first-child{margin-top:0;padding-top:0;border-top:0}
+.tc-row{margin-bottom:13px}
+.tc-label{display:block;font-size:13.5px;font-weight:600;margin-bottom:5px}
+.tc-inwrap{display:flex;align-items:center;gap:6px}
+.tc-inwrap input,.tc-inwrap select{flex:1;min-width:0;font:inherit;color:inherit;padding:9px 11px;border:1px solid #c5ccd6;border-radius:8px;background:#fff;height:42px}
+.tc-inwrap input[type=text],.tc-inwrap input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+.tc-inwrap input:focus-visible,.tc-inwrap select:focus-visible,.tc-check input:focus-visible,.tc-btn:focus-visible,.tc-link:focus-visible{outline:2px solid var(--tc-brand);outline-offset:2px}
+.tc-unit{color:var(--tc-sub);font-size:13px;min-width:18px}
+.tc-kor{font-size:12px;color:var(--tc-brand);text-align:right;min-height:16px;margin-top:2px;padding-right:26px}
+.tc-hint{font-size:12px;color:var(--tc-sub);margin:4px 0 0}
+.tc-check{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
+.tc-check input{width:18px;height:18px;margin-top:2px;accent-color:var(--tc-brand);flex:none}
+.tc-out{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tc-hero{padding:20px 22px;border-color:var(--tc-brand);background:var(--tc-brand);color:#fff}
+.tc-hero.tc-ok{background:var(--tc-ok);border-color:var(--tc-ok)}
+.tc-hero.tc-bad{background:var(--tc-bad);border-color:var(--tc-bad)}
+.tc-hero.tc-warn{background:#7a5200;border-color:#7a5200}
+.tc-hero-l{font-size:13.5px;opacity:.9}
+.tc-hero-v{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tc-hero-s{font-size:13px;opacity:.9;margin-top:2px}
+.tc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tc-stat{padding:12px 14px}
+.tc-stat .l{font-size:12.5px;color:var(--tc-sub)}
+.tc-stat .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tc-stat .s{font-size:12px;color:var(--tc-sub)}
+.tc-alert{padding:11px 14px;border-radius:8px;font-size:13.5px;border:1px solid var(--tc-line);background:#fff}
+.tc-alert strong{display:block;margin-bottom:2px}
+.tc-a-ok{border-color:#b7dcc6;background:#eef8f2;color:#0f5132}
+.tc-a-warn{border-color:#ecd9a6;background:#fdf7e7;color:#6b4700}
+.tc-a-bad{border-color:#efc1bd;background:#fdf0ef;color:#8c1d18}
+.tc-a-info{border-color:#c9d9ea;background:#f1f6fb;color:#1f3f5f}
+.tc-card{padding:14px 16px}
+.tc-card h3,.tc-notes h3{font-size:14.5px;margin:0 0 8px}
+.tc-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+thead th{font-size:12.5px;color:var(--tc-sub);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--tc-line);white-space:nowrap}
+thead th:first-child{text-align:left}
+tbody th{text-align:left;font-weight:500;padding:7px 8px;border-bottom:1px solid #eef1f4;min-width:130px}
+tbody td{text-align:right;padding:7px 8px;border-bottom:1px solid #eef1f4;white-space:nowrap}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+tr.strong th,tr.strong td{font-weight:700;background:#f7f9fb}
+tr.sub th{padding-left:20px;color:var(--tc-sub)} tr.sub td{color:var(--tc-sub)}
+tr.best th,tr.best td{background:#eef8f2;font-weight:700}
+table.wrap td{white-space:normal;text-align:left}
+.tc-tnote{font-size:12px;color:var(--tc-sub);margin:8px 0 0}
+.tc-notes{padding:14px 16px;font-size:12.5px;color:var(--tc-sub)}
+.tc-notes ul{margin:0;padding-left:18px}
+.tc-notes li{margin-bottom:3px}
+.tc-cta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 18px;border-radius:var(--tc-radius);background:var(--tc-brand-weak);border:1px solid #c9d9ea}
+.tc-cta strong{display:block;font-size:15px}
+.tc-cta span{font-size:12.5px;color:var(--tc-sub)}
+.tc-cta-b{display:flex;gap:8px;flex-wrap:wrap}
+.tc-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--tc-brand);color:#fff;text-decoration:none;font-weight:600;border:1px solid var(--tc-brand)}
+.tc-btn.ghost{background:#fff;color:var(--tc-brand)}
+.tc-tools{text-align:right}
+.tc-link{background:none;border:0;color:var(--tc-sub);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:8px}
+@media (max-width:820px){.tc-grid{grid-template-columns:minmax(0,1fr)}.tc-hero-v{font-size:26px}.tc-head h1{font-size:21px}}
+@media print{body{background:#fff}.tc-form,.tc-tools,.tc-cta{display:none}.tc-grid{display:block}.tc-hero{color:#000;background:#fff;border:2px solid #000}}
+
+</style>
+</head>
+<body>
+<main id="app"></main>
+<noscript>이 계산기를 사용하려면 브라우저의 자바스크립트를 켜 주세요.</noscript>
+<script>window.TAXCALC_SITE = {"firmName":"","ctaTitle":"정확한 세액과 절세 방법이 궁금하신가요?","ctaText":"세무사 상담 신청","ctaUrl":"","phone":""};</script>
+<script>
+/* ============================================================
+ * tax.js — 세율·요율과 공통 계산 함수 (화면과 무관한 순수 계산)
+ * 세법이 바뀌면 이 파일의 RATES 만 고치고 `node build.js` 를 다시 실행하세요.
+ * 기준: 2026년 시행 법령 (2026년 귀속 소득 / 2026.1.1 이후 개시 사업연도)
+ * ============================================================ */
+var TAX = (function () {
+  'use strict';
+
+  var RATES = {
+    baseLabel: '2026년 시행 세법 기준',
+
+    // 종합소득세 기본세율 [과세표준 상한, 세율, 누진공제]
+    income: [
+      [14e6, 0.06, 0], [50e6, 0.15, 1.26e6], [88e6, 0.24, 5.76e6], [150e6, 0.35, 15.44e6],
+      [300e6, 0.38, 19.94e6], [500e6, 0.40, 25.94e6], [1000e6, 0.42, 35.94e6], [Infinity, 0.45, 65.94e6]
+    ],
+    // 법인세율 (2026.1.1 이후 개시 사업연도: 구간별 1%p 인상)
+    corp: [[2e8, 0.10, 0], [200e8, 0.20, 2e7], [3000e8, 0.22, 42e7], [Infinity, 0.25, 942e7]],
+    // 상속세·증여세율
+    gift: [[1e8, 0.10, 0], [5e8, 0.20, 1e7], [10e8, 0.30, 6e7], [30e8, 0.40, 1.6e8], [Infinity, 0.50, 4.6e8]],
+    localRate: 0.10,              // 지방소득세 = 소득세·법인세의 10%
+
+    // 4대보험 (2026년)
+    pension: { rate: 0.095, cap: 6590000, floor: 410000 },   // 기준소득월액 상·하한 (2026.7~2027.6)
+    health: {
+      rate: 0.0719,
+      ltcOfHealth: 0.1314,        // 장기요양보험료 = 건강보험료 × 13.14% (소득 대비 0.9448%)
+      capHalf: 4591740,           // 직장가입자 본인부담 월 상한 (보수월액보험료)
+      capFull: 9183480,           // 사용자·근로자 합계 월 상한
+      floorFull: 20160,           // 월 하한 (합계)
+      extraIncomeThreshold: 20e6, // 보수 외 소득 공제액 (연)
+      extraCap: 4591740,          // 소득월액보험료 월 상한
+      regionalCap: 4591740,       // 지역가입자 월 상한
+      regionalFloor: 20160,
+      propertyPoint: 211.5        // 재산보험료 부과점수당 금액
+    },
+    employment: { worker: 0.009, employer: 0.009, stab: { s: 0.0025, m: 0.0045, l: 0.0065, xl: 0.0085 } },
+
+    // 금융소득
+    finThreshold: 20e6, finRate: 0.14, grossUp: 0.10,
+
+    // 근로소득 간이세액표 (소득세법 시행령 별표2 산식)
+    simple: { pensionRate: 0.0475, child: [0, 12500, 29160], childExtra: 25000 },
+
+    deemedInterest: 0.046         // 당좌대출이자율 (법인세법 시행규칙 제43조)
+  };
+
+  function floor10(x) { return Math.floor((x + 1e-6) / 10) * 10; }   // 부동소수 오차 보정
+  function prog(base, table) {
+    if (base <= 0) return 0;
+    for (var i = 0; i < table.length; i++) {
+      if (base <= table[i][0]) return Math.max(0, base * table[i][1] - table[i][2]);
+    }
+    return 0;
+  }
+  function marginal(base, table) {
+    for (var i = 0; i < table.length; i++) if (base <= table[i][0]) return table[i][1];
+    return table[table.length - 1][1];
+  }
+  function incomeTax(base) { return prog(base, RATES.income); }
+  function corpTax(base) { return prog(base, RATES.corp); }
+  function giftTax(base) { return prog(base, RATES.gift); }
+
+  /* ---------- 근로소득 ---------- */
+  function wageDeduction(gross) {
+    var d;
+    if (gross <= 5e6) d = gross * 0.7;
+    else if (gross <= 15e6) d = 3.5e6 + (gross - 5e6) * 0.4;
+    else if (gross <= 45e6) d = 7.5e6 + (gross - 15e6) * 0.15;
+    else if (gross <= 100e6) d = 12e6 + (gross - 45e6) * 0.05;
+    else d = 14.75e6 + (gross - 100e6) * 0.02;
+    return Math.min(d, 20e6, gross);
+  }
+  function wageCredit(tax, gross) {
+    var c = tax <= 1.3e6 ? tax * 0.55 : 715000 + (tax - 1.3e6) * 0.3;
+    var lim;
+    if (gross <= 33e6) lim = 740000;
+    else if (gross <= 70e6) lim = Math.max(660000, 740000 - (gross - 33e6) * 0.008);
+    else if (gross <= 120e6) lim = Math.max(500000, 660000 - (gross - 70e6) * 0.5);
+    else lim = Math.max(200000, 500000 - (gross - 120e6) * 0.5);
+    return Math.min(c, lim);
+  }
+
+  /* ---------- 4대보험 (월) ---------- */
+  // opt: {exec:true → 고용·산재 제외, size:'s|m|l|xl', accidentRate}
+  function insMonthly(taxablePay, opt) {
+    opt = opt || {};
+    var P = RATES.pension, H = RATES.health, E = RATES.employment;
+    var r = { pensionW: 0, pensionE: 0, healthW: 0, healthE: 0, ltcW: 0, ltcE: 0, empW: 0, empE: 0, accE: 0 };
+    if (taxablePay <= 0) { r.worker = 0; r.employer = 0; r.total = 0; return r; }
+    var pb = Math.min(P.cap, Math.max(P.floor, Math.floor(taxablePay / 1000) * 1000));
+    r.pensionW = floor10(pb * P.rate / 2); r.pensionE = r.pensionW;
+    var hh = Math.min(H.capHalf, Math.max(H.floorFull / 2, taxablePay * H.rate / 2));
+    r.healthW = floor10(hh); r.healthE = r.healthW;
+    r.ltcW = floor10(hh * H.ltcOfHealth); r.ltcE = r.ltcW;
+    if (!opt.exec) {
+      r.empW = floor10(taxablePay * E.worker);
+      r.empE = floor10(taxablePay * (E.employer + (E.stab[opt.size || 's'])));
+      r.accE = floor10(taxablePay * (opt.accidentRate || 0));
+    }
+    r.worker = r.pensionW + r.healthW + r.ltcW + r.empW;
+    r.employer = r.pensionE + r.healthE + r.ltcE + r.empE + r.accE;
+    r.total = r.worker + r.employer;
+    return r;
+  }
+  function insAnnual(grossAnnual, opt) {
+    var m = insMonthly(grossAnnual / 12, opt), o = {};
+    for (var k in m) o[k] = m[k] * 12;
+    return o;
+  }
+  // 보수 외 소득(배당 등)에 대한 직장가입자 소득월액보험료 (연, 장기요양 포함)
+  function extraHealthAnnual(otherIncome) {
+    var H = RATES.health;
+    var over = otherIncome - H.extraIncomeThreshold;
+    if (over <= 0) return 0;
+    var m = Math.min(H.extraCap, over / 12 * H.rate);
+    return floor10(m) * 12 + floor10(m * H.ltcOfHealth) * 12;
+  }
+  // 지역가입자 소득분 건강보험료 (연, 장기요양 포함) — 재산분 제외
+  function regionalHealthAnnual(income, propertyMonthly) {
+    var H = RATES.health;
+    var m = income / 12 * H.rate + (propertyMonthly || 0);
+    m = Math.min(H.regionalCap, Math.max(H.regionalFloor, m));
+    return { health: floor10(m) * 12, ltc: floor10(m * H.ltcOfHealth) * 12 };
+  }
+
+  /* ---------- 근로소득자의 연간 소득세 (연말정산 단순 모형) ----------
+   * 근로소득공제, 기본공제(150만×인원), 국민연금·건강·고용보험료 공제, 근로소득세액공제만 반영 */
+  function wageYear(gross, family, opt) {
+    family = Math.max(1, family || 1);
+    var ins = insAnnual(gross, opt);
+    var earned = gross - wageDeduction(gross);
+    var ded = 1.5e6 * family + ins.pensionW + ins.healthW + ins.ltcW + ins.empW;
+    var base = Math.max(0, earned - ded);
+    var calc = incomeTax(base);
+    var credit = wageCredit(calc, gross);
+    var tax = Math.max(0, calc - credit);
+    return { gross: gross, ins: ins, earned: earned, base: base, calcTax: calc, credit: credit, tax: tax, local: tax * RATES.localRate };
+  }
+
+  /* ---------- 금융소득 종합과세 (배당 Gross-up, 비교과세) ----------
+   * otherBase: 금융소득 외 종합소득 과세표준, fin: 금융소득(전액 배당가산 대상 배당으로 가정)
+   * 반환 total = 종합소득 산출세액 전체(배당세액공제 후), otherTax = 금융소득이 없을 때 세액 */
+  function finTax(otherBase, fin) {
+    otherBase = Math.max(0, otherBase);
+    var otherTax = incomeTax(otherBase);
+    if (fin <= 0) return { total: otherTax, otherTax: otherTax, finTax: 0, grossUp: 0, separated: true };
+    var th = RATES.finThreshold;
+    if (fin <= th) {
+      return { total: otherTax + fin * RATES.finRate, otherTax: otherTax, finTax: fin * RATES.finRate, grossUp: 0, separated: true };
+    }
+    var g = (fin - th) * RATES.grossUp;
+    var a = th * RATES.finRate + incomeTax(otherBase + (fin - th) + g);   // 종합과세 방식
+    var b = fin * RATES.finRate + otherTax;                              // 분리과세 방식(비교과세)
+    var total = Math.max(a - g, b);
+    return { total: total, otherTax: otherTax, finTax: total - otherTax, grossUp: g, separated: false };
+  }
+
+  /* ---------- 퇴직소득세 ---------- */
+  function retirementTax(amount, years) {
+    years = Math.max(1, Math.ceil(years));
+    if (amount <= 0) return { tax: 0, local: 0, base: 0, serviceDed: 0 };
+    var sd;
+    if (years <= 5) sd = 1e6 * years;
+    else if (years <= 10) sd = 5e6 + 2e6 * (years - 5);
+    else if (years <= 20) sd = 15e6 + 2.5e6 * (years - 10);
+    else sd = 40e6 + 3e6 * (years - 20);
+    sd = Math.min(sd, amount);
+    var conv = (amount - sd) * 12 / years;
+    var cd;
+    if (conv <= 8e6) cd = conv;
+    else if (conv <= 70e6) cd = 8e6 + (conv - 8e6) * 0.6;
+    else if (conv <= 100e6) cd = 45.2e6 + (conv - 70e6) * 0.55;
+    else if (conv <= 300e6) cd = 61.7e6 + (conv - 100e6) * 0.45;
+    else cd = 151.7e6 + (conv - 300e6) * 0.35;
+    var base = Math.max(0, conv - cd);
+    var tax = incomeTax(base) * years / 12;
+    return { tax: tax, local: tax * RATES.localRate, base: base, serviceDed: sd, conv: conv, convDed: cd };
+  }
+
+  /* ---------- 근로소득 간이세액표 산식 (월 원천징수세액) ----------
+   * monthlyTaxable: 비과세 제외 월급여, family: 공제대상가족 수(본인 포함), kids: 8~20세 자녀 수 */
+  function simpleTaxCore(m, family) {
+    var S = RATES.simple, P = RATES.pension;
+    var y = m * 12;
+    var earned = y - wageDeduction(y);
+    var pen = Math.min(P.cap, Math.max(P.floor, m)) * S.pensionRate * 12;
+    var sp;
+    if (family <= 1) {
+      if (y <= 30e6) sp = 3.1e6 + y * 0.04;
+      else if (y <= 45e6) sp = 3.1e6 + y * 0.04 - (y - 30e6) * 0.05;
+      else if (y <= 70e6) sp = 3.1e6 + y * 0.015;
+      else sp = 3.1e6 + y * 0.005;
+    } else if (family === 2) {
+      if (y <= 30e6) sp = 3.6e6 + y * 0.04;
+      else if (y <= 45e6) sp = 3.6e6 + y * 0.04 - (y - 30e6) * 0.05;
+      else if (y <= 70e6) sp = 3.6e6 + y * 0.02;
+      else sp = 3.6e6 + y * 0.01;
+    } else {
+      if (y <= 30e6) sp = 5e6 + y * 0.07;
+      else if (y <= 45e6) sp = 5e6 + y * 0.07 - (y - 30e6) * 0.05;
+      else if (y <= 70e6) sp = 5e6 + y * 0.05;
+      else sp = 5e6 + y * 0.03;
+      if (y > 40e6) sp += (y - 40e6) * 0.04;
+    }
+    var base = Math.max(0, earned - 1.5e6 * family - pen - sp);
+    var calc = incomeTax(base);
+    return Math.max(0, calc - wageCredit(calc, y)) / 12;
+  }
+  function simpleTax(monthlyTaxable, family, kids) {
+    family = Math.min(11, Math.max(1, family || 1));
+    var m = monthlyTaxable, t;
+    if (m <= 0) return 0;
+    if (m <= 10e6) {
+      var step = m < 1.5e6 ? 5000 : (m < 3e6 ? 10000 : 20000);
+      var mid = Math.floor(m / step) * step + step / 2;
+      if (m === 10e6) mid = 10e6;
+      t = simpleTaxCore(mid, family);
+    } else {
+      var b = simpleTaxCore(10e6, family);
+      if (m <= 14e6) t = b + (m - 10e6) * 0.98 * 0.35 + 25000;
+      else if (m <= 28e6) t = b + 1397000 + (m - 14e6) * 0.98 * 0.38;
+      else if (m <= 30e6) t = b + 6610600 + (m - 28e6) * 0.98 * 0.40;
+      else if (m <= 45e6) t = b + 7394600 + (m - 30e6) * 0.40;
+      else if (m <= 87e6) t = b + 13394600 + (m - 45e6) * 0.42;
+      else t = b + 31034600 + (m - 87e6) * 0.45;
+    }
+    var S = RATES.simple; kids = kids || 0;
+    var kd = kids <= 2 ? S.child[kids] : S.child[2] + (kids - 2) * S.childExtra;
+    return floor10(Math.max(0, t - kd));
+  }
+
+
+  /* ---------- 인출 방법별 효과 (대표이사 기준, 고용·산재 제외) ---------- */
+  // 연봉 S0 에 급여(상여) dS 를 더 줄 때의 증가분
+  function bonusEffect(S0, dS, family) {
+    var a = wageYear(S0, family, { exec: true }), b = wageYear(S0 + dS, family, { exec: true });
+    return {
+      tax: (b.tax - a.tax) * (1 + RATES.localRate),
+      insW: b.ins.worker - a.ins.worker, insE: b.ins.employer - a.ins.employer
+    };
+  }
+  // 연봉 S0 인 대표가 배당 D 를 받을 때 (otherFin: 기존 금융소득)
+  function dividendEffect(S0, D, family, otherFin) {
+    otherFin = otherFin || 0;
+    var w = wageYear(S0, family, { exec: true });
+    var a = finTax(w.base, otherFin), b = finTax(w.base, otherFin + D);
+    return {
+      tax: (b.total - a.total) * (1 + RATES.localRate),
+      health: extraHealthAnnual(otherFin + D) - extraHealthAnnual(otherFin),
+      separated: b.separated
+    };
+  }
+  // 다른 소득이 없는 가족 주주(피부양자)가 배당 d 를 받을 때
+  function familyDividend(d) {
+    if (d <= 0) return { tax: 0, health: 0 };
+    var th = RATES.finThreshold, tax;
+    if (d <= th) tax = d * RATES.finRate;
+    else {
+      var g = (d - th) * RATES.grossUp;
+      tax = Math.max(th * RATES.finRate + incomeTax(Math.max(0, d - th + g - 1.5e6)) - g, d * RATES.finRate);
+    }
+    var h = 0;
+    if (d > th) { var r = regionalHealthAnnual(d, 0); h = r.health + r.ltc; }   // 피부양자 자격 상실 → 지역가입자
+    return { tax: tax * (1 + RATES.localRate), health: h };
+  }
+
+  /* ---------- 날짜 ---------- */
+  function parseDate(s) {
+    if (!s) return null;
+    var p = String(s).split('-');
+    if (p.length !== 3) return null;
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return isNaN(d) ? null : d;
+  }
+  // from(포함)~to(포함) 기간의 만 연수 / 올림 개월수
+  function fullYears(from, to) {
+    if (!from || !to || to < from) return 0;
+    var y = to.getFullYear() - from.getFullYear();
+    var anniv = new Date(from.getFullYear() + y, from.getMonth(), from.getDate());
+    if (anniv > to) y--;
+    return Math.max(0, y);
+  }
+  function monthsCeil(from, to) {            // 1개월 미만은 1개월로
+    if (!from || !to || to < from) return 0;
+    var m = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+    var probe = new Date(from.getFullYear(), from.getMonth() + m, from.getDate());
+    if (probe <= to) m++;                    // 남는 일수가 있으면 1개월 추가
+    return Math.max(0, m);
+  }
+  function days(from, to) { return (!from || !to || to < from) ? 0 : Math.round((to - from) / 864e5) + 1; }
+
+  return {
+    RATES: RATES, floor10: floor10, prog: prog, marginal: marginal,
+    incomeTax: incomeTax, corpTax: corpTax, giftTax: giftTax,
+    wageDeduction: wageDeduction, wageCredit: wageCredit, wageYear: wageYear,
+    insMonthly: insMonthly, insAnnual: insAnnual, extraHealthAnnual: extraHealthAnnual,
+    regionalHealthAnnual: regionalHealthAnnual, finTax: finTax, retirementTax: retirementTax,
+    simpleTax: simpleTax, bonusEffect: bonusEffect, dividendEffect: dividendEffect, familyDividend: familyDividend, parseDate: parseDate, fullYears: fullYears, monthsCeil: monthsCeil, days: days
+  };
+})();
+if (typeof module !== 'undefined') module.exports = TAX;
+
+/* core.js — 계산기 공통 화면 틀. 각 계산기는 TaxCalc.mount({...}) 만 호출합니다. */
+var TaxCalc = (function () {
+  'use strict';
+  var SITE = window.TAXCALC_SITE || {};
+
+  function won(n) {
+    if (n == null || isNaN(n)) return '-';
+    var r = Math.round(n);
+    return (r < 0 ? '−' : '') + Math.abs(r).toLocaleString('ko-KR') + '원';
+  }
+  function pct(x, d) { return (isFinite(x) ? (x * 100).toFixed(d == null ? 1 : d) : '0') + '%'; }
+  function kor(n) {                       // 123456789 → 1억 2,345만원
+    n = Math.round(Math.abs(n || 0));
+    if (n < 10000) return '';
+    var jo = Math.floor(n / 1e12), eok = Math.floor(n % 1e12 / 1e8), man = Math.floor(n % 1e8 / 1e4), s = [];
+    if (jo) s.push(jo.toLocaleString() + '조');
+    if (eok) s.push(eok.toLocaleString() + '억');
+    if (man) s.push(man.toLocaleString() + '만');
+    return s.join(' ') + '원';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  function mount(spec) {
+    var root = document.getElementById('app');
+    var values = {}, inputs = {}, rows = {};
+    if (window.self !== window.top) document.documentElement.classList.add('embedded');
+
+    var head = el('header', 'tc-head');
+    head.appendChild(el('h1', '', esc(spec.title)));
+    if (spec.desc) head.appendChild(el('p', 'tc-desc', esc(spec.desc)));
+    head.appendChild(el('span', 'tc-badge', esc(TAX.RATES.baseLabel)));
+    root.appendChild(head);
+
+    var grid = el('div', 'tc-grid');
+    var form = el('form', 'tc-form'); form.setAttribute('autocomplete', 'off');
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    var out = el('section', 'tc-out'); out.setAttribute('aria-live', 'polite');
+    grid.appendChild(form); grid.appendChild(out); root.appendChild(grid);
+
+    spec.fields.forEach(function (f) {
+      if (f.type === 'heading') {
+        var h = el('h2', 'tc-sec', esc(f.label)); rows[f.key || ('h' + Math.random())] = { node: h, f: f }; form.appendChild(h); return;
+      }
+      var row = el('div', 'tc-row'), id = 'f_' + f.key, inp, kr;
+      values[f.key] = f.def == null ? (f.type === 'check' ? false : (f.type === 'date' || f.type === 'select' ? '' : 0)) : f.def;
+      if (f.type === 'check') {
+        var lab = el('label', 'tc-check');
+        inp = el('input'); inp.type = 'checkbox'; inp.id = id; inp.checked = !!values[f.key];
+        lab.appendChild(inp); lab.appendChild(el('span', '', esc(f.label)));
+        row.appendChild(lab);
+        inp.addEventListener('change', function () { values[f.key] = inp.checked; update(); });
+      } else {
+        var l = el('label', 'tc-label', esc(f.label)); l.setAttribute('for', id); row.appendChild(l);
+        var wrap = el('div', 'tc-inwrap');
+        if (f.type === 'select') {
+          inp = el('select');
+          f.options.forEach(function (o) { var op = el('option', '', esc(o[1])); op.value = o[0]; inp.appendChild(op); });
+          inp.value = values[f.key];
+          inp.addEventListener('change', function () { values[f.key] = inp.value; update(); });
+          wrap.appendChild(inp);
+        } else if (f.type === 'date') {
+          inp = el('input'); inp.type = 'date'; inp.value = values[f.key]; inp.max = '2099-12-31';
+          inp.addEventListener('input', function () { values[f.key] = inp.value; update(); });
+          wrap.appendChild(inp);
+        } else if (f.type === 'money') {
+          inp = el('input'); inp.type = 'text'; inp.inputMode = 'numeric';
+          inp.value = values[f.key] ? Number(values[f.key]).toLocaleString('ko-KR') : (f.def === 0 ? '0' : '');
+          kr = el('div', 'tc-kor', kor(values[f.key]));
+          inp.addEventListener('input', function () {
+            var raw = inp.value.replace(/[^0-9]/g, '').slice(0, 15);
+            var n = raw ? parseInt(raw, 10) : 0;
+            inp.value = raw ? n.toLocaleString('ko-KR') : '';
+            values[f.key] = n; kr.textContent = kor(n); update();
+          });
+          wrap.appendChild(inp); wrap.appendChild(el('span', 'tc-unit', '원'));
+        } else {                                   // number / percent
+          inp = el('input'); inp.type = 'number'; inp.value = values[f.key];
+          if (f.min != null) inp.min = f.min; if (f.max != null) inp.max = f.max; inp.step = f.step || 'any';
+          inp.addEventListener('input', function () {
+            var n = parseFloat(inp.value); if (isNaN(n)) n = 0;
+            if (f.min != null && n < f.min) n = f.min; if (f.max != null && n > f.max) n = f.max;
+            values[f.key] = n; update();
+          });
+          wrap.appendChild(inp);
+          if (f.unit) wrap.appendChild(el('span', 'tc-unit', esc(f.unit)));
+        }
+        inp.id = id; row.appendChild(wrap);
+        if (kr) row.appendChild(kr);
+      }
+      if (f.hint) row.appendChild(el('p', 'tc-hint', esc(f.hint)));
+      inputs[f.key] = inp; rows[f.key] = { node: row, f: f };
+      form.appendChild(row);
+    });
+
+    function cell(v) { return typeof v === 'number' ? won(v) : (v == null ? '' : esc(v)); }
+
+    function render(r) {
+      var h = '';
+      if (r.hero) {
+        h += '<div class="tc-hero tc-' + (r.hero.tone || 'main') + '"><div class="tc-hero-l">' + esc(r.hero.label) + '</div>' +
+          '<div class="tc-hero-v">' + cell(r.hero.value) + '</div>' + (r.hero.sub ? '<div class="tc-hero-s">' + esc(r.hero.sub) + '</div>' : '') + '</div>';
+      }
+      if (r.stats && r.stats.length) {
+        h += '<div class="tc-stats">' + r.stats.map(function (s) {
+          return '<div class="tc-stat"><div class="l">' + esc(s.label) + '</div><div class="v">' + cell(s.value) + '</div>' + (s.sub ? '<div class="s">' + esc(s.sub) + '</div>' : '') + '</div>';
+        }).join('') + '</div>';
+      }
+      (r.alerts || []).forEach(function (a) {
+        h += '<div class="tc-alert tc-a-' + (a.t || 'info') + '">' + (a.h ? '<strong>' + esc(a.h) + '</strong>' : '') + esc(a.text) + '</div>';
+      });
+      (r.tables || []).forEach(function (t) {
+        h += '<div class="tc-card">' + (t.title ? '<h3>' + esc(t.title) + '</h3>' : '') + '<div class="tc-scroll"><table' + (t.wrap ? ' class="wrap"' : '') + '>';
+        if (t.head) h += '<thead><tr>' + t.head.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead>';
+        h += '<tbody>' + t.rows.map(function (row) {
+          var c = row.c || row, cls = (row.strong ? 'strong ' : '') + (row.sub ? 'sub ' : '') + (row.best ? 'best' : '');
+          return '<tr class="' + cls + '">' + c.map(function (v, i) { return (i === 0 ? '<th scope="row">' : '<td>') + cell(v) + (i === 0 ? '</th>' : '</td>'); }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>' + (t.note ? '<p class="tc-tnote">' + esc(t.note) + '</p>' : '') + '</div>';
+      });
+      var notes = (spec.notes || []).concat(r.notes || []);
+      h += '<div class="tc-notes"><h3>계산 기준과 유의사항</h3><ul>' + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') +
+        '<li>본 계산 결과는 입력값을 바탕으로 한 참고용 예상치이며, 실제 세액은 개별 사실관계와 세법 개정에 따라 달라질 수 있습니다. 신고·의사결정 전에 반드시 세무사와 상담하시기 바랍니다.</li></ul></div>';
+      if (SITE.ctaUrl || SITE.phone) {
+        h += '<div class="tc-cta"><div><strong>' + esc(SITE.ctaTitle || '정확한 세액과 절세 방법이 궁금하신가요?') + '</strong><span>' + esc(SITE.firmName || '') + '</span></div><div class="tc-cta-b">' +
+          (SITE.phone ? '<a class="tc-btn ghost" href="tel:' + esc(SITE.phone.replace(/[^0-9+]/g, '')) + '">' + esc(SITE.phone) + '</a>' : '') +
+          (SITE.ctaUrl ? '<a class="tc-btn" target="_blank" rel="noopener" href="' + esc(SITE.ctaUrl) + '">' + esc(SITE.ctaText || '상담 신청') + '</a>' : '') + '</div></div>';
+      }
+      h += '<div class="tc-tools"><button type="button" class="tc-link" data-act="print">결과 인쇄</button></div>';
+      out.innerHTML = h;
+      var p = out.querySelector('[data-act=print]'); if (p) p.addEventListener('click', function () { window.print(); });
+    }
+
+    function update() {
+      Object.keys(rows).forEach(function (k) {
+        var r = rows[k]; if (r.f.showIf) r.node.style.display = r.f.showIf(values) ? '' : 'none';
+      });
+      try { render(spec.compute(values)); }
+      catch (e) { out.innerHTML = '<div class="tc-alert tc-a-bad">입력값을 확인해 주세요. (' + esc(e.message) + ')</div>'; if (window.console) console.error(e); }
+      postHeight();
+    }
+    function postHeight() {
+      if (window.self === window.top) return;
+      try { window.parent.postMessage({ type: 'taxcalc-height', id: spec.id, height: document.documentElement.scrollHeight }, '*'); } catch (e) { }
+    }
+    window.addEventListener('resize', postHeight);
+    update();
+    return { values: values, update: update };
+  }
+
+  return { mount: mount, won: won, pct: pct, kor: kor };
+})();
+
+/* 가지급금 인정이자 계산기 */
+var SPEC = {
+  id: 'loan', title: '가지급금 인정이자 계산기',
+  desc: '대표이사 가지급금을 그대로 둘 때 매년 발생하는 인정이자와 세금 부담을 계산합니다.',
+  fields: [
+    { type: 'heading', label: '가지급금' },
+    { key: 'bal', label: '가지급금 잔액 (연평균)', type: 'money', def: 300000000 },
+    { key: 'days', label: '대여 일수', type: 'number', def: 365, min: 1, max: 366, step: 1, unit: '일' },
+    { key: 'rateType', label: '인정이자율', type: 'select', def: 'std', options: [['std', '당좌대출이자율 4.6%'], ['custom', '가중평균차입이자율 (직접 입력)']] },
+    { key: 'rate', label: '가중평균차입이자율', type: 'number', def: 5.5, min: 0, max: 30, unit: '%', showIf: function (v) { return v.rateType === 'custom'; } },
+    { key: 'paid', label: '대표가 실제로 낸 이자', type: 'money', def: 0, hint: '약정에 따라 법인에 실제 지급한 연 이자' },
+    { type: 'heading', label: '법인 차입금' },
+    { key: 'debt', label: '차입금 잔액 (연평균)', type: 'money', def: 500000000 },
+    { key: 'interest', label: '연간 지급이자', type: 'money', def: 25000000 },
+    { type: 'heading', label: '세율 판단용' },
+    { key: 'corpBase', label: '법인 과세표준 (조정 전)', type: 'money', def: 300000000 },
+    { key: 'salary', label: '대표이사 연봉', type: 'money', def: 100000000 },
+    { key: 'family', label: '부양가족 수 (본인 포함)', type: 'number', def: 3, min: 1, max: 11, step: 1, unit: '명' }
+  ],
+  notes: [
+    '인정이자 = 가지급금 적수 × 인정이자율 ÷ 365. 인정이자와 실제 수취 이자의 차액이 인정이자의 5% 이상이거나 3억원 이상이면 익금에 산입하고 대표자 상여로 처분합니다.',
+    '지급이자 손금불산입액 = 지급이자 × (가지급금 적수 ÷ 차입금 적수). 가지급금 적수가 차입금 적수를 넘으면 지급이자 전액이 부인됩니다.',
+    '당좌대출이자율은 연 4.6%(법인세법 시행규칙 제43조)입니다. 원칙은 가중평균차입이자율이며, 당좌대출이자율을 선택하면 3개 사업연도 동안 계속 적용해야 합니다.',
+    '인정상여에 따른 건강보험료 정산, 가지급금 대손 부인, 미수이자 처리 등은 반영하지 않았습니다.'
+  ],
+  compute: function (v) {
+    var r = v.rateType === 'std' ? TAX.RATES.deemedInterest : v.rate / 100;
+    var deemed = v.bal * r * v.days / 365;
+    var gap = Math.max(0, deemed - v.paid);
+    var add = (deemed > 0 && (gap >= deemed * 0.05 || gap >= 3e8)) ? gap : 0;
+    var ratio = v.debt > 0 ? Math.min(1, (v.bal * v.days) / (v.debt * 365)) : 0;
+    var deny = v.interest * ratio;
+    var corpUp = (TAX.corpTax(v.corpBase + add + deny) - TAX.corpTax(v.corpBase)) * 1.1;
+    var w0 = TAX.wageYear(v.salary, v.family, { exec: true });
+    // 인정상여는 급여 지급이 아니므로 4대보험 증가분은 제외하고 세액만 비교
+    var base1 = w0.base + add, t1 = TAX.incomeTax(base1);
+    var bonusTax = Math.max(0, (t1 - TAX.wageCredit(t1, v.salary + add)) - w0.tax) * 1.1;
+    var total = corpUp + bonusTax;
+    var alerts = [];
+    if (v.paid > 0 && add === 0) alerts.push({ t: 'ok', text: '실제 수취 이자가 인정이자의 95%를 넘어 익금산입 대상에서 제외됩니다. 다만 대표가 낸 이자는 법인의 이자수익으로 과세됩니다.' });
+    if (ratio >= 1 && v.interest > 0) alerts.push({ t: 'warn', text: '가지급금이 차입금보다 커서 지급이자 전액이 손금불산입됩니다.' });
+    alerts.push({ t: 'info', h: '가지급금 정리 방법', text: '급여·상여, 배당, 퇴직금 중간정산, 자산 양도, 자기주식 취득 등으로 상환할 수 있으며 방법마다 세부담이 다릅니다. 「미처분이익잉여금 인출 시뮬레이션」으로 비교해 보세요.' });
+    return {
+      hero: { label: '가지급금을 그대로 둘 때 연간 추가 세부담', value: total, sub: '가지급금 대비 ' + TaxCalc.pct(v.bal ? total / v.bal : 0, 2) + ' · 5년 누적 ' + TaxCalc.won(total * 5), tone: 'warn' },
+      stats: [{ label: '인정이자', value: deemed, sub: '이자율 ' + TaxCalc.pct(r, 2) }, { label: '법인세 증가', value: corpUp }, { label: '대표 소득세 증가', value: bonusTax }],
+      alerts: alerts,
+      tables: [{ title: '계산 과정', rows: [
+        ['가지급금 인정이자 (' + TaxCalc.pct(r, 2) + ', ' + v.days + '일)', deemed],
+        ['실제 수취 이자', -v.paid],
+        { c: ['익금산입액 (대표자 상여처분)', add], strong: true },
+        ['지급이자 손금불산입 (지급이자의 ' + TaxCalc.pct(ratio) + ')', deny],
+        { c: ['법인 과세표준 증가', add + deny], strong: true },
+        ['법인세·지방소득세 증가', corpUp],
+        ['대표 근로소득세·지방소득세 증가 (인정상여)', bonusTax],
+        { c: ['연간 추가 세부담 합계', total], strong: true }
+      ] }]
+    };
+  }
+};
+if (typeof TaxCalc !== 'undefined') TaxCalc.mount(SPEC);
+if (typeof module !== 'undefined') module.exports = SPEC;
+
+</script>
+</body>
+</html>

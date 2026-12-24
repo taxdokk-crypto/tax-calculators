@@ -1,0 +1,92 @@
+/* node test.js — 계산 로직 검증 (손으로 계산한 값과 대조) */
+const path = require('path'), fs = require('fs');
+global.TAX = require('./src/tax.js');
+const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+global.TaxCalc = { mount() { }, won, pct: (x, d) => (x * 100).toFixed(d == null ? 1 : d) + '%', kor: n => won(n) };
+let fail = 0;
+const eq = (name, got, exp, tol = 1) => { const ok = Math.abs(got - exp) <= tol; if (!ok) fail++; console.log((ok ? '  ok  ' : 'FAIL  ') + name + ': ' + Math.round(got).toLocaleString() + (ok ? '' : ' (기대 ' + exp.toLocaleString() + ')')); };
+const specs = {};
+for (const f of fs.readdirSync('./src/pages').sort()) { const s = require('./src/pages/' + f); specs[s.id] = s; }
+const defaults = s => { const v = {}; s.fields.forEach(f => { if (f.key) v[f.key] = f.def == null ? (f.type === 'check' ? false : (f.type === 'date' || f.type === 'select' ? '' : 0)) : f.def; }); return v; };
+const run = (id, over) => specs[id].compute(Object.assign(defaults(specs[id]), over || {}));
+const last = (r, t = 0) => { const rows = r.tables[t].rows; const x = rows[rows.length - 1]; return (x.c || x)[1]; };
+
+console.log('[세율]');
+eq('소득세 과표 1억', TAX.incomeTax(1e8), 1e8 * .35 - 15.44e6);
+eq('법인세 과표 5억', TAX.corpTax(5e8), 2e8 * .1 + 3e8 * .2);
+eq('증여세 과표 2.5억', TAX.giftTax(2.5e8), 2.5e8 * .2 - 1e7);
+
+console.log('[양도세]');
+// 일반 토지: 차익 5억, 10년 보유 → 장특 20%, 과표 3억9750만 → 40% 구간
+let r = run('yangdo', { asset: 'land', sale: 10e8, buy: 5e8, cost: 0, buyDate: '2016-01-01', sellDate: '2026-06-30', exempt: false });
+eq('토지 10년 보유', last(r), ((5e8 * .8 - 2.5e6) * .40 - 25.94e6) * 1.1);
+// 1세대1주택 15억: 차익 7억 × 3/15 = 1.4억, 보유10년+거주5년 = 60% → 5600만 − 250만 = 5350만
+r = run('yangdo', { asset: 'house', sale: 15e8, buy: 8e8, cost: 0, buyDate: '2016-03-15', sellDate: '2026-12-20', exempt: true, live: 5 });
+eq('고가 1주택', last(r), (53.5e6 * .24 - 5.76e6) * 1.1);
+r = run('yangdo', { sale: 11e8, exempt: true });
+eq('1주택 12억 이하 비과세', r.hero.value, 0);
+// 주택 1년 6개월 보유 → 60%
+r = run('yangdo', { asset: 'house', sale: 6e8, buy: 5e8, cost: 0, buyDate: '2025-01-10', sellDate: '2026-07-10', exempt: false });
+eq('주택 2년 미만 60%', last(r), (1e8 - 2.5e6) * .6 * 1.1);
+// 정확히 2년 보유 (2024-07-11 ~ 2026-07-10) → 기본세율
+r = run('yangdo', { asset: 'house', sale: 6e8, buy: 5e8, cost: 0, buyDate: '2024-07-11', sellDate: '2026-07-10', exempt: false });
+eq('주택 정확히 2년 → 기본세율', last(r), (97.5e6 * .35 - 15.44e6) * 1.1);
+// 3주택 중과: 과표 9750만(장특 배제) → 기본 + 30%p
+r = run('yangdo', { asset: 'house', sale: 6e8, buy: 5e8, cost: 0, buyDate: '2015-01-01', sellDate: '2026-07-10', exempt: false, heavy: 'h3' });
+eq('3주택 중과', last(r), (97.5e6 * .35 - 15.44e6 + 97.5e6 * .3) * 1.1);
+
+console.log('[증여세]');
+r = run('gift', { amount: 3e8, rel: 'ascAdult' });          // 과표 2.5억 → 4천만, 신고공제 3%
+eq('성년 자녀 3억', last(r), 4e7 * .97);
+r = run('gift', { amount: 6e8, rel: 'spouse' });
+eq('배우자 6억 비과세', r.hero.value, 0);
+r = run('gift', { amount: 1.5e8, rel: 'ascAdult', marriage: 1e8 });
+eq('혼인공제 포함 1.5억', r.hero.value, 0);
+r = run('gift', { amount: 2e8, rel: 'ascAdult', prior: 1e8, priorTax: 5e6 });   // 합산 3억 → 과표 2.5억 → 4천만 − 500만
+eq('사전증여 합산', last(r), (4e7 - 5e6) * .97);
+
+console.log('[상속세]');
+// 20억, 배우자 5억 상속, 자녀 2 → 일괄 5억 + 배우자 5억, 금융·채무 없음, 장례 500만
+r = run('inherit', { estate: 20e8, fin: 0, debt: 0, funeral: 0, spouseActual: 5e8, kids: 2 });
+eq('20억 표준', last(r), ((20e8 - 5e6 - 10e8) * .3 - 6e7) * .97);
+r = run('inherit', { estate: 9e8, fin: 0, debt: 0, funeral: 0, spouseActual: 0, kids: 1 });
+eq('10억 이하 배우자 있음', r.hero.value, 0);
+
+console.log('[실수령]');
+// 간이세액표 산식 검증: 연금요율 4.5% 기준 2024년 표 값 (월 400만·1인 = 195,960원)
+const keep = TAX.RATES.simple.pensionRate, cap = TAX.RATES.pension.cap; TAX.RATES.simple.pensionRate = 0.045; TAX.RATES.pension.cap = 6170000;
+eq('간이세액 400만/1인 (2024년 표)', TAX.simpleTax(4000000, 1, 0), 195960, 0);
+TAX.RATES.simple.pensionRate = keep; TAX.RATES.pension.cap = cap;
+const ins = TAX.insMonthly(3000000, {});
+eq('국민연금 300만', ins.pensionW, 142500, 0); eq('건강보험 300만', ins.healthW, 107850, 0); eq('장기요양 300만', ins.ltcW, 14170, 0); eq('고용보험 300만', ins.empW, 27000, 0);
+eq('국민연금 상한', TAX.insMonthly(9e6, {}).pensionW, 313020, 0);
+
+console.log('[퇴직소득세]');
+// 1억, 10년: 근속공제 1500만, 환산급여 1.02억, 환산공제 6170만+90만=6260만, 과표 3940만 → 465만 × 10/12
+eq('퇴직금 1억/10년', TAX.retirementTax(1e8, 10).tax, (39.4e6 * .15 - 1.26e6) * 10 / 12);
+
+console.log('[임원 퇴직금 한도]');
+r = run('execretire', { join: '2020-01-01', retire: '2029-12-31', avg3: 1.2e8, pay: 2e8, ruleAmt: 2e8 });   // 1.2억×10%×10년×2 = 2.4억
+eq('2020 이후 10년 2배수', r.hero.value, 2.4e8);
+r = run('execretire', { join: '2012-01-01', retire: '2021-12-31', avg19: 1e8, avg3: 1.2e8, pay: 3e8, ruleAmt: 3e8 });  // 1억×.1×8×3 + 1.2억×.1×2×2
+eq('2012~2021', r.hero.value, 2.4e8 + 0.48e8);
+
+console.log('[가지급금]');
+r = run('loan', { bal: 3e8, days: 365, debt: 0, interest: 0 });
+eq('인정이자 3억×4.6%', r.stats[0].value, 13.8e6);
+
+console.log('[금융소득]');
+eq('배당 2천만 분리과세', TAX.finTax(5e7, 2e7).finTax, 2.8e6);
+// 다른 소득 없음, 배당 1억: 종합 = 280만 + T(8000만+800만=8800만)=1536만 − 800만 = 1016만 vs 분리 1400만 → 1400만
+eq('배당 1억 비교과세', TAX.finTax(0, 1e8).total, 14e6);
+
+console.log('[간이과세]');
+r = run('simplified', { biz: 'food', rev: 8e7, buy: 4e7 });
+eq('음식점 8천만', r.stats[0].value, 8e7 * .15 * .1 - 4e7 * .005);
+r = run('simplified', { biz: 'rental', rev: 5e7 });
+console.log('  ' + (r.hero.value === '간이과세 적용 불가' ? 'ok  ' : 'FAIL') + ' 임대업 5천만 → ' + r.hero.value);
+
+console.log('[기본값 실행]');
+for (const id in specs) { try { const o = run(id); console.log('  ok  ' + id + ': ' + o.hero.label + ' = ' + (typeof o.hero.value === 'number' ? won(o.hero.value) : o.hero.value)); } catch (e) { fail++; console.log('FAIL  ' + id + ': ' + e.message); } }
+console.log(fail ? '\n실패 ' + fail + '건' : '\n모두 통과');
+process.exit(fail ? 1 : 0);
