@@ -12,8 +12,17 @@ var SPEC = (function () {
     var base = Math.max(0, sum - ded - 1.5e6 * n);
     var f = TAX.finTax(base, fin);
     var credit = (wage > 0 && sum > 0) ? TAX.wageCredit(f.otherTax * Math.min(1, wageInc / sum), wage) : 0;
-    return Math.max(0, f.total - credit) * (1 + TAX.RATES.localRate);
+    // 종합과세되는 금융소득: 2,000만원 초과분 + 배당가산액 (비교과세로 분리과세가 유리하면 0)
+    var finIn = (!f.separated && f.total > fin * TAX.RATES.finRate + f.otherTax + 1e-6) ? (fin - TAX.RATES.finThreshold) + f.grossUp : 0;
+    var taxBase = base + finIn;
+    return {
+      tax: Math.max(0, f.total - credit) * (1 + TAX.RATES.localRate),
+      biz: biz, wage: wage, wageInc: wageInc, other: other, fin: fin, finIn: finIn,
+      ded: Math.min(sum, ded + 1.5e6 * n), base: taxBase,
+      rate: taxBase > 0 ? TAX.marginal(taxBase, TAX.RATES.income) : 0
+    };
   }
+  function rateText(r) { return r > 0 ? Math.round(r * 100) + '%' : '-'; }
   // o: { W: 다른 직장 총급여, O: 그 밖의 종합소득금액, F: 금융소득 }
   function personal(P, n, emp, o) {
     var H = TAX.RATES.health, Pn = TAX.RATES.pension;
@@ -37,8 +46,8 @@ var SPEC = (function () {
       expense = health + ltc; mode = '지역가입자';
     }
     var ins = health + ltc + pension + extra;
-    var tax = incomeTaxAll(Math.max(0, P - expense), o.W, o.O, o.F, pension + otherWageIns(o.W), n);
-    return { tax: tax, ins: ins, total: tax + ins, net: P + o.W + o.O + o.F - tax - ins - otherWageIns(o.W), mode: mode };
+    var it = incomeTaxAll(Math.max(0, P - expense), o.W, o.O, o.F, pension + otherWageIns(o.W), n), tax = it.tax;
+    return { it: it, tax: tax, ins: ins, total: tax + ins, net: P + o.W + o.O + o.F - tax - ins - otherWageIns(o.W), mode: mode };
   }
   function corp(P, S, div, n, o) {
     S = Math.min(S, P);
@@ -46,11 +55,11 @@ var SPEC = (function () {
     var cBase = Math.max(0, P - S - ins.employer);
     var cTax = TAX.corpTax(cBase) * (1 + TAX.RATES.localRate);
     var after = cBase - cTax, D = after * div;
-    var tax = incomeTaxAll(0, S + o.W, o.O, o.F + D, ins.worker + otherWageIns(o.W), n);
+    var it = incomeTaxAll(0, S + o.W, o.O, o.F + D, ins.worker + otherWageIns(o.W), n), tax = it.tax;
     var extra = TAX.extraHealthAnnual(o.O + finForIns(o.F + D));
     var insAll = ins.worker + ins.employer + extra;
     return {
-      S: S, cTax: cTax, D: D, tax: tax, ins: insAll, retained: after - D, total: cTax + tax + insAll,
+      it: it, cBase: cBase, cRate: cBase > 0 ? TAX.marginal(cBase, TAX.RATES.corp) : 0, S: S, cTax: cTax, D: D, tax: tax, ins: insAll, retained: after - D, total: cTax + tax + insAll,
       net: S + D + o.W + o.O + o.F - tax - ins.worker - extra - otherWageIns(o.W)
     };
   }
@@ -62,7 +71,7 @@ var SPEC = (function () {
       { key: 'family', label: '부양가족 수 (본인 포함)', type: 'number', def: 3, min: 1, max: 11, step: 1, unit: '명' },
       { key: 'emp', label: '직원이 있음 (개인사업자일 때 직장가입자)', type: 'check', def: true },
       { type: 'heading', label: '사업 외에 있는 다른 소득 (연간)' },
-      { key: 'wage', label: '다른 직장 급여 (총급여)', type: 'money', def: 0, hint: '다른 회사에서 받는 연봉입니다. 비과세 급여는 빼고 입력하세요.' },
+      { key: 'wage', label: '다른 직장 급여 (총급여)', type: 'money', def: 0, hint: '다른 회사에서 받는 연봉(비과세 제외)을 입력하세요. 근로소득공제를 뺀 근로소득금액은 자동으로 계산해 아래 표에 보여 줍니다.' },
       { key: 'other', label: '그 밖의 종합소득금액', type: 'money', def: 50000000, hint: '부동산 임대·다른 사업·연금·기타소득 등. 필요경비를 뺀 소득금액으로 입력하세요.' },
       { key: 'fin', label: '금융소득 (이자·배당)', type: 'money', def: 0, hint: '2,000만원 이하는 분리과세(14%), 초과하면 종합과세로 계산합니다.' },
       { type: 'heading', label: '법인으로 운영할 경우' },
@@ -100,12 +109,24 @@ var SPEC = (function () {
       return {
         hero: { label: '다른 소득을 합산할 때 부담이 적은 쪽', value: better, sub: '연간 세금·4대보험 차이 ' + TaxCalc.won(Math.abs(diff)), tone: diff > 0 ? 'ok' : 'main' },
         stats: [
-          { label: '개인사업자 총부담', value: p.total, sub: '전체 소득 대비 ' + TaxCalc.pct(p.total / all) },
-          { label: '법인 총부담', value: c.total, sub: '전체 소득 대비 ' + TaxCalc.pct(c.total / all) },
+          { label: '개인사업자 총부담', value: p.total, sub: '전체 소득 대비 ' + TaxCalc.pct(p.total / all) + ' · 소득세율 ' + rateText(p.it.rate) },
+          { label: '법인 총부담', value: c.total, sub: '전체 소득 대비 ' + TaxCalc.pct(c.total / all) + ' · 소득세율 ' + rateText(c.it.rate) + ', 법인세율 ' + rateText(c.cRate) },
           { label: '법인 유보금', value: c.retained }
         ],
         alerts: alerts,
         tables: [
+          { title: '종합소득 합산과 적용 세율', head: ['항목', '개인사업자', '법인'], rows: [
+            ['사업소득금액', p.it.biz, '-'],
+            ['총급여 (대표 연봉 + 다른 직장 급여)', p.it.wage > 0 ? p.it.wage : '-', c.it.wage > 0 ? c.it.wage : '-'],
+            ['근로소득금액 (총급여 - 근로소득공제)', p.it.wage > 0 ? p.it.wageInc : '-', c.it.wage > 0 ? c.it.wageInc : '-'],
+            ['그 밖의 종합소득금액', p.it.other, c.it.other],
+            ['종합과세되는 금융소득 (배당가산액 포함)', p.it.finIn > 0 ? p.it.finIn : '-', c.it.finIn > 0 ? c.it.finIn : '-'],
+            ['소득공제 (기본공제·사회보험료)', p.it.ded, c.it.ded],
+            { c: ['종합소득 과세표준', p.it.base, c.it.base], strong: true },
+            { c: ['적용 소득세율 (최고 구간)', rateText(p.it.rate), rateText(c.it.rate)], strong: true },
+            ['법인세 과세표준', '-', c.cBase],
+            ['적용 법인세율 (최고 구간)', '-', rateText(c.cRate)]
+          ], note: '세율은 과세표준이 걸리는 가장 높은 구간의 세율이며 지방소득세(세액의 10%)는 별도입니다. 개인사업자의 사업소득금액은 사업 이익에서 대표 본인의 건강보험료를 뺀 금액입니다.' },
           { title: '부담 내역 비교 (다른 소득 합산)', head: ['항목', '개인사업자', '법인'], rows: [
             ['종합소득세 (지방소득세 포함)', p.tax, c.tax],
             ['법인세 (지방소득세 포함)', '-', c.cTax],

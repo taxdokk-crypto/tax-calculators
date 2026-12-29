@@ -110,15 +110,22 @@ for (const emp of [true, false]) for (const dv of [0, 50]) {
 //  건보 1,198,330×12 + 장기요양 157,460×12 + 연금 626,050×12 + 소득월액보험료 (179,750+23,610)×12 = 26,222,400
 //  과세표준 2억+5천만 -건보·요양 16,269,480 -연금 7,512,600 -기본공제 450만 = 221,717,920 → 세액 ×38% -1,994만, 지방세 10%
 r = run('incorporate2', { profit: 2e8, family: 3, emp: true, wage: 0, other: 5e7, fin: 0, salary: 72e6, div: 0 });
-eq('개인 종합소득세 (임대 5천만 합산)', r.tables[0].rows[0][1], (221717920 * .38 - 19.94e6) * 1.1);
-eq('개인 4대보험 (임대 5천만 합산)', r.tables[0].rows[2][1], 26222400, 0);
+eq('개인 종합소득세 (임대 5천만 합산)', r.tables[1].rows[0][1], (221717920 * .38 - 19.94e6) * 1.1);
+eq('개인 4대보험 (임대 5천만 합산)', r.tables[1].rows[2][1], 26222400, 0);
 // 법인: 급여 7,200만 + 임대 5천만 합산. 근로소득금액 7,200만-1,335만=5,865만, 본인 보험료 = insAnnual(7,200만, 임원)
 { const w = TAX.insAnnual(72e6, { exec: true }); const base = 58.65e6 + 5e7 - w.worker - 4.5e6; const calc = TAX.incomeTax(base);
-  eq('법인 종합소득세 (임대 5천만 합산)', r.tables[0].rows[0][2], (calc - TAX.wageCredit(calc * 58.65 / 108.65, 72e6)) * 1.1);
-  eq('법인세 (지방세 포함)', r.tables[0].rows[1][2], TAX.corpTax(2e8 - 72e6 - w.employer) * 1.1); }
+  eq('법인 종합소득세 (임대 5천만 합산)', r.tables[1].rows[0][2], (calc - TAX.wageCredit(calc * 58.65 / 108.65, 72e6)) * 1.1);
+  eq('법인세 (지방세 포함)', r.tables[1].rows[1][2], TAX.corpTax(2e8 - 72e6 - w.employer) * 1.1); }
 // 직원 없음 + 다른 직장 급여 6천만: 사업소득은 보수 외 소득 → (1억-2천만)/12×7.19% = 479,330(10원 미만 절사), 장기요양 62,980
 r = run('incorporate2', { profit: 1e8, family: 1, emp: false, wage: 6e7, other: 0, fin: 0, salary: 5e7, div: 0 });
-eq('개인 4대보험 (다른 직장 직장가입자)', r.tables[0].rows[2][1], (479330 + 62980) * 12, 0);
+eq('개인 4대보험 (다른 직장 직장가입자)', r.tables[1].rows[2][1], (479330 + 62980) * 12, 0);
+// 소득 합산·세율 표: 다른 직장 급여 6천만 → 근로소득금액 6,000만-1,275만=4,725만, 사업 1억(직원 없음)과 합산
+//  과세표준 = 1억 + 4,725만 - 본인 4대보험(다른 직장) - 기본공제 150만 → 35% 구간
+eq('근로소득금액 (총급여 6천만)', r.tables[0].rows[2][1], 47.25e6, 0);
+eq('개인 과세표준', r.tables[0].rows[6].c[1], 1e8 + 47.25e6 - TAX.insAnnual(6e7, {}).worker - 1.5e6);
+eq('개인 적용 세율 35%', parseInt(r.tables[0].rows[7].c[1]), 35, 0);
+eq('법인 근로소득금액 (연봉 5천만 + 급여 6천만)', r.tables[0].rows[2][2], 11e7 - TAX.wageDeduction(11e7), 0);
+eq('법인세율 10% (과세표준 2억 이하)', parseInt(r.tables[0].rows[9][2]), 10, 0);
 console.log('[기본값 실행]');
 for (const id in specs) { try { const o = run(id); console.log('  ok  ' + id + ': ' + o.hero.label + ' = ' + (typeof o.hero.value === 'number' ? won(o.hero.value) : o.hero.value)); } catch (e) { fail++; console.log('FAIL  ' + id + ': ' + e.message); } }
 console.log(fail ? '\n실패 ' + fail + '건' : '\n모두 통과');
