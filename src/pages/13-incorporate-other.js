@@ -92,7 +92,7 @@ var SPEC = (function () {
       var n = v.family, dv = v.div / 100;
       var o = { W: v.wage || 0, O: v.other || 0, F: v.fin || 0 }, none = { W: 0, O: 0, F: 0 };
       // 입력한 이익은 대표 연봉 차감 후 → 차감 전 이익(개인사업자의 사업 이익)으로 환산
-      var S = Math.max(0, v.salary || 0), addBack = S + TAX.insAnnual(S, { exec: true }).employer;
+      var S = Math.max(0, v.salary || 0), empIns = TAX.insAnnual(S, { exec: true }).employer, addBack = S + empIns;
       var gross = v.profit + addBack;
       var p = personal(gross, n, v.emp, o), c = corp(gross, S, dv, n, o);
       var p0 = personal(gross, n, v.emp, none), c0 = corp(gross, S, dv, n, none);
@@ -118,6 +118,12 @@ var SPEC = (function () {
         ],
         alerts: alerts,
         tables: [
+          { title: '사업 이익 환산 (대표 연봉 차감 전 이익)', head: ['구분', '금액'], rows: [
+            ['입력한 이익 (대표 연봉 차감 후) = 법인세 과세표준', v.profit],
+            ['+ 대표이사 연봉', S],
+            ['+ 대표 연봉에 대한 회사 부담 4대보험', empIns],
+            { c: ['= 대표 연봉 차감 전 이익 (개인사업자의 사업 이익)', gross], strong: true }
+          ], note: '법인은 대표 연봉과 회사 부담 4대보험이 비용으로 빠지지만, 개인사업자는 대표 본인 급여가 경비가 아니므로 이 금액이 사업소득에 그대로 남습니다.' },
           { title: '종합소득 합산과 적용 세율', head: ['항목', '개인사업자', '법인'], rows: [
             ['대표 연봉 차감 전 이익 (이익 + 대표 연봉 + 회사 부담 4대보험)', gross, gross],
             ['사업소득금액', p.it.biz, '-'],

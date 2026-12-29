@@ -45,7 +45,7 @@ var SPEC = (function () {
     ],
     compute: function (v) {
       // 입력한 이익은 대표 연봉 차감 후 → 차감 전 이익(개인사업자의 사업 이익)으로 환산
-      var S = Math.max(0, v.salary || 0), addBack = S + TAX.insAnnual(S, { exec: true }).employer;
+      var S = Math.max(0, v.salary || 0), empIns = TAX.insAnnual(S, { exec: true }).employer, addBack = S + empIns;
       var gross = v.profit + addBack;
       var n = v.family, p = personal(gross, n, v.emp), c = corp(gross, S, v.div / 100, n);
       var diff = p.total - c.total, better = diff > 0 ? '법인' : '개인사업자';
@@ -60,6 +60,12 @@ var SPEC = (function () {
         stats: [{ label: '개인사업자 총부담', value: p.total, sub: '연봉 차감 전 이익 대비 ' + TaxCalc.pct(p.total / gross) }, { label: '법인 총부담', value: c.total, sub: '연봉 차감 전 이익 대비 ' + TaxCalc.pct(c.total / gross) }, { label: '법인 유보금', value: c.retained }],
         alerts: alerts,
         tables: [
+          { title: '사업 이익 환산 (대표 연봉 차감 전 이익)', head: ['구분', '금액'], rows: [
+            ['입력한 이익 (대표 연봉 차감 후) = 법인세 과세표준', v.profit],
+            ['+ 대표이사 연봉', S],
+            ['+ 대표 연봉에 대한 회사 부담 4대보험', empIns],
+            { c: ['= 대표 연봉 차감 전 이익 (개인사업자의 사업 이익)', gross], strong: true }
+          ], note: '법인은 대표 연봉과 회사 부담 4대보험이 비용으로 빠지지만, 개인사업자는 대표 본인 급여가 경비가 아니므로 이 금액이 사업소득에 그대로 남습니다.' },
           { title: '부담 내역 비교', head: ['항목', '개인사업자', '법인'], rows: [
             ['대표 연봉 차감 전 이익 (이익 + 대표 연봉 + 회사 부담 4대보험)', gross, gross],
             ['소득세 (지방소득세 포함)', p.tax, c.wageTax],
