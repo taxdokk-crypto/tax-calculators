@@ -67,7 +67,7 @@ var SPEC = (function () {
     id: 'incorporate2', title: '개인사업자 vs 법인 비교 계산기 (다른 소득 합산)',
     desc: '다른 직장 급여·임대소득·금융소득이 있을 때, 사업을 개인으로 할 때와 법인으로 할 때의 세금·4대보험 부담을 비교합니다.',
     fields: [
-      { key: 'profit', label: '연간 사업 이익 (대표 인건비 차감 전)', type: 'money', def: 200000000 },
+      { key: 'profit', label: '연간 사업 이익 (대표이사 연봉 차감 후)', type: 'money', def: 128000000, hint: '대표이사 연봉과 그에 따른 회사 부담 4대보험을 이미 비용으로 뺀 뒤의 이익입니다.' },
       { key: 'family', label: '부양가족 수 (본인 포함)', type: 'number', def: 3, min: 1, max: 11, step: 1, unit: '명' },
       { key: 'emp', label: '직원이 있음 (개인사업자일 때 직장가입자)', type: 'check', def: true },
       { type: 'heading', label: '사업 외에 있는 다른 소득 (연간)' },
@@ -75,10 +75,11 @@ var SPEC = (function () {
       { key: 'other', label: '그 밖의 종합소득금액', type: 'money', def: 50000000, hint: '부동산 임대·다른 사업·연금·기타소득 등. 필요경비를 뺀 소득금액으로 입력하세요.' },
       { key: 'fin', label: '금융소득 (이자·배당)', type: 'money', def: 0, hint: '2,000만원 이하는 분리과세(14%), 초과하면 종합과세로 계산합니다.' },
       { type: 'heading', label: '법인으로 운영할 경우' },
-      { key: 'salary', label: '대표이사 연봉', type: 'money', def: 72000000 },
+      { key: 'salary', label: '대표이사 연봉', type: 'money', def: 72000000, hint: '위 사업 이익에 이미 비용으로 반영된 연봉입니다.' },
       { key: 'div', label: '세후 이익 중 배당 비율', type: 'number', def: 0, min: 0, max: 100, unit: '%', hint: '0%면 전액 법인에 유보합니다.' }
     ],
     notes: [
+      '연간 사업 이익은 대표이사 연봉과 회사 부담 4대보험을 이미 뺀 금액으로 봅니다. 법인은 이 이익이 그대로 법인세 과세표준이 되고, 개인사업자는 대표 본인 급여를 경비로 넣을 수 없으므로 이익에 대표 연봉과 회사 부담 4대보험을 다시 더한 금액을 사업 이익으로 계산합니다.',
       '소득세는 사업소득과 다른 소득을 모두 합산한 종합소득세(지방소득세 포함)입니다. 다른 소득에 대한 세금도 양쪽 총부담에 똑같이 들어 있으므로, 두 방식의 차이를 중심으로 보세요.',
       '개인: 사업 이익이 다른 소득 위에 얹혀 높은 세율 구간으로 과세됩니다. 법인: 대표 급여와 배당만 다른 소득과 합산되고, 나머지 이익은 법인세만 내고 법인에 남습니다.',
       '4대보험은 이 사업(법인)에서 생기는 보험료와 보수 외 소득에 대한 건강보험 소득월액보험료(연 2,000만원 초과분)를 반영했습니다. 다른 직장 급여에서 떼는 4대보험은 양쪽이 같아 총부담에서 빼고 소득공제에만 반영했습니다.',
@@ -90,13 +91,16 @@ var SPEC = (function () {
     compute: function (v) {
       var n = v.family, dv = v.div / 100;
       var o = { W: v.wage || 0, O: v.other || 0, F: v.fin || 0 }, none = { W: 0, O: 0, F: 0 };
-      var p = personal(v.profit, n, v.emp, o), c = corp(v.profit, v.salary, dv, n, o);
-      var p0 = personal(v.profit, n, v.emp, none), c0 = corp(v.profit, v.salary, dv, n, none);
+      // 입력한 이익은 대표 연봉 차감 후 → 차감 전 이익(개인사업자의 사업 이익)으로 환산
+      var S = Math.max(0, v.salary || 0), addBack = S + TAX.insAnnual(S, { exec: true }).employer;
+      var gross = v.profit + addBack;
+      var p = personal(gross, n, v.emp, o), c = corp(gross, S, dv, n, o);
+      var p0 = personal(gross, n, v.emp, none), c0 = corp(gross, S, dv, n, none);
       var diff = p.total - c.total, diff0 = p0.total - c0.total, better = diff > 0 ? '법인' : '개인사업자';
       var otherSum = o.W + o.O + o.F;
       var side = function (d) { return d > 0 ? '법인' : '개인'; };
       var levels = [5e7, 1e8, 1.5e8, 2e8, 3e8, 5e8, 10e8].map(function (x) {
-        var a = personal(x, n, v.emp, o), b = corp(x, v.salary, dv, n, o);
+        var a = personal(x + addBack, n, v.emp, o), b = corp(x + addBack, S, dv, n, o);
         return { c: [TaxCalc.kor(x), a.total, b.total, a.total - b.total, side(a.total - b.total)], best: false };
       });
       var alerts = [];
@@ -104,8 +108,7 @@ var SPEC = (function () {
       else if ((diff > 0) !== (diff0 > 0)) alerts.push({ t: 'warn', h: '다른 소득 때문에 결론이 바뀝니다', text: '다른 소득이 없다면 ' + (diff0 > 0 ? '법인' : '개인사업자') + ' 쪽이 유리하지만, 다른 소득을 합산하면 ' + better + ' 쪽이 유리합니다.' });
       else alerts.push({ t: 'info', text: '다른 소득을 합산하면 두 방식의 차이가 ' + TaxCalc.won(Math.abs(diff0)) + '에서 ' + TaxCalc.won(Math.abs(diff)) + '(으)로 달라집니다.' });
       if (c.retained > 0) alerts.push({ t: 'warn', h: '법인 유보금 ' + TaxCalc.won(c.retained), text: '법인의 부담이 작게 보이는 것은 이익을 법인에 남겨 두었기 때문입니다. 이 돈을 개인이 쓰려면 인출 시점에 소득세와 건강보험료가 추가됩니다.' });
-      if (v.salary > v.profit) alerts.push({ t: 'info', text: '대표 연봉이 이익보다 커서 이익 전액을 급여로 지급하는 것으로 계산했습니다.' });
-      var all = v.profit + otherSum;
+      var all = gross + otherSum;
       return {
         hero: { label: '다른 소득을 합산할 때 부담이 적은 쪽', value: better, sub: '연간 세금·4대보험 차이 ' + TaxCalc.won(Math.abs(diff)), tone: diff > 0 ? 'ok' : 'main' },
         stats: [
@@ -116,6 +119,7 @@ var SPEC = (function () {
         alerts: alerts,
         tables: [
           { title: '종합소득 합산과 적용 세율', head: ['항목', '개인사업자', '법인'], rows: [
+            ['대표 연봉 차감 전 이익 (이익 + 대표 연봉 + 회사 부담 4대보험)', gross, gross],
             ['사업소득금액', p.it.biz, '-'],
             ['총급여 (대표 연봉 + 다른 직장 급여)', p.it.wage > 0 ? p.it.wage : '-', c.it.wage > 0 ? c.it.wage : '-'],
             ['근로소득금액 (총급여 - 근로소득공제)', p.it.wage > 0 ? p.it.wageInc : '-', c.it.wage > 0 ? c.it.wageInc : '-'],
@@ -139,7 +143,7 @@ var SPEC = (function () {
             ['다른 소득이 없을 때', p0.total, c0.total, diff0, side(diff0)],
             { c: ['다른 소득 합산 (' + TaxCalc.kor(otherSum) + ')', p.total, c.total, diff, side(diff)], strong: true }
           ], note: '아래 줄의 총부담에는 다른 소득 자체에 대한 세금이 양쪽에 똑같이 포함되어 있습니다.' },
-          { title: '사업 이익 규모별 비교 (다른 소득 합산, 같은 조건)', head: ['연 이익', '개인 총부담', '법인 총부담', '차이', '유리'], rows: levels, note: '다른 소득, 대표 연봉, 배당 비율은 위 입력값을 그대로 적용했습니다.' }
+          { title: '사업 이익 규모별 비교 (다른 소득 합산, 같은 조건)', head: ['연 이익 (연봉 차감 후)', '개인 총부담', '법인 총부담', '차이', '유리'], rows: levels, note: '다른 소득, 대표 연봉, 배당 비율은 위 입력값을 그대로 적용했습니다.' }
         ]
       };
     }
