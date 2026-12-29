@@ -99,10 +99,17 @@ eq('음식점 8천만', r.stats[0].value, 8e7 * .15 * .1 - 4e7 * .005);
 r = run('simplified', { biz: 'rental', rev: 5e7 });
 console.log('  ' + (r.hero.value === '간이과세 적용 불가' ? 'ok  ' : 'FAIL') + ' 임대업 5천만 → ' + r.hero.value);
 
+console.log('[개인 vs 법인]');
+// 이익은 대표 연봉 차감 후 금액: 법인세 = 입력한 이익 × 세율, 개인은 연봉과 회사 부담 4대보험을 다시 더해 계산
+{ const w = TAX.insAnnual(72e6, { exec: true }); r = run('incorporate', { profit: 2e8 - 72e6 - w.employer, family: 3, emp: true, salary: 72e6, div: 0 });
+  eq('연봉 차감 전 이익 환산 2억', r.tables[0].rows[0][1], 2e8);
+  eq('법인세 (지방세 포함)', r.tables[0].rows[2][2], TAX.corpTax(2e8 - 72e6 - w.employer) * 1.1);
+  // 개인: 2억 - 건보·요양 16,269,480 - 연금 7,512,600 - 기본공제 450만 = 171,717,920 → 38% 구간
+  eq('개인 소득세 (지방세 포함)', r.tables[0].rows[1][1], (171717920 * .38 - 19.94e6) * 1.1); }
 console.log('[개인 vs 법인 (다른 소득 합산)]');
 // 다른 소득이 없으면 기존 '개인사업자 vs 법인' 계산기와 같은 결과여야 함
 for (const emp of [true, false]) for (const dv of [0, 50]) {
-  const a = run('incorporate', { emp: emp, div: dv }), b = run('incorporate2', { profit: 2e8 - 72e6 - TAX.insAnnual(72e6, { exec: true }).employer, emp: emp, div: dv, wage: 0, other: 0, fin: 0 });
+  const a = run('incorporate', { profit: 128e6, emp: emp, div: dv }), b = run('incorporate2', { profit: 128e6, emp: emp, div: dv, wage: 0, other: 0, fin: 0 });
   eq('다른 소득 0 · 개인 총부담 (직원 ' + emp + ', 배당 ' + dv + '%)', b.stats[0].value, a.stats[0].value);
   eq('다른 소득 0 · 법인 총부담 (직원 ' + emp + ', 배당 ' + dv + '%)', b.stats[1].value, a.stats[1].value);
 }
